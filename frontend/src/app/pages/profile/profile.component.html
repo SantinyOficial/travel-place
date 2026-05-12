@@ -1,0 +1,227 @@
+<div class="profile-page">
+
+  <!-- ===== NAVBAR (igual que el mapa) ===== -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M16 2C9.373 2 4 7.373 4 14c0 8.5 12 18 12 18s12-9.5 12-18C28 7.373 22.627 2 16 2zm0 10a3 3 0 110 6 3 3 0 010-6z" fill="#FF385C"/>
+        </svg>
+        <span class="brand-name">TravelPlace</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <button class="btn-back" (click)="goBack()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        Volver al mapa
+      </button>
+      <button class="btn-logout" (click)="logout()" title="Cerrar sesión">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===== CONTENIDO ===== -->
+  <div class="profile-content">
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="loading-state">
+      <div class="spinner"></div>
+      <p>Cargando perfil...</p>
+    </div>
+
+    <!-- Perfil -->
+    <div *ngIf="!loading && user" class="profile-card">
+
+      <!-- Header -->
+      <div class="profile-header">
+        <div class="avatar-wrapper">
+          <img [src]="editForm.avatarUrl || 'https://via.placeholder.com/150'"
+               alt="Avatar"
+               class="avatar">
+        </div>
+        <div class="header-info">
+          <h1>{{ user.username }}</h1>
+          <p class="user-email">{{ user.email }}</p>
+          <p class="user-since">Viajero desde {{ user.created_at | date: 'mediumDate' }}</p>
+        </div>
+      </div>
+
+      <!-- Mensajes -->
+      <div *ngIf="message" class="alert alert-success">{{ message }}</div>
+      <div *ngIf="error" class="alert alert-error">{{ error }}</div>
+
+      <!-- Formulario -->
+      <div class="form-section">
+        <h2 class="section-title">Editar perfil</h2>
+
+        <div class="form-group">
+          <label for="username">Nombre de usuario</label>
+          <input
+            type="text"
+            id="username"
+            [(ngModel)]="editForm.username"
+            [disabled]="saving"
+            placeholder="Tu nombre de usuario"
+            class="form-input"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="bio">Biografía</label>
+          <textarea
+            id="bio"
+            [(ngModel)]="editForm.bio"
+            [disabled]="saving"
+            placeholder="Cuéntanos sobre ti y tus viajes..."
+            rows="4"
+            class="form-textarea"
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="avatar">URL de avatar</label>
+          <input
+            type="url"
+            id="avatar"
+            [(ngModel)]="editForm.avatarUrl"
+            [disabled]="saving"
+            placeholder="https://ejemplo.com/imagen.jpg"
+            class="form-input"
+          >
+        </div>
+
+        <div class="button-group">
+          <button (click)="saveProfile()" class="btn-save" [disabled]="saving">
+            {{ saving ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ===== MIS LUGARES ===== -->
+    <div *ngIf="!loading && user" class="places-section">
+      <div class="places-header">
+        <h2 class="section-title">Mis lugares <span class="places-count">{{ places.length }}</span></h2>
+      </div>
+
+      <div *ngIf="placesLoading" class="loading-state">
+        <div class="spinner"></div>
+      </div>
+
+      <div *ngIf="!placesLoading && places.length === 0" class="empty-places">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#DDDDDD" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <p>Aún no has agregado ningún lugar</p>
+      </div>
+
+      <div class="places-grid">
+        <div *ngFor="let place of places" class="place-card">
+          <div class="place-img-wrapper">
+            <img
+              *ngIf="place.image_url || place.photo_url"
+              [src]="place.image_url || place.photo_url"
+              [alt]="place.name"
+              class="place-img"
+              (error)="place.image_url = null; place.photo_url = null"
+            >
+            <div *ngIf="!place.image_url && !place.photo_url" class="place-img-placeholder">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            <div class="place-rating-badge">★ {{ place.rating }}</div>
+          </div>
+          <div class="place-info">
+            <h3 class="place-name">{{ place.name }}</h3>
+            <p class="place-desc">{{ place.description }}</p>
+          </div>
+          <!-- Reproductor de audio si el lugar tiene grabación -->
+          <div *ngIf="place.audio_url" class="place-audio">
+            <span class="place-audio-icon">🎙</span>
+            <audio [src]="place.audio_url" controls class="place-audio-player"></audio>
+          </div>
+          <div class="place-actions">
+            <button class="btn-edit-place" (click)="openEditPlace(place)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              Editar
+            </button>
+            <button class="btn-delete-place" (click)="deletePlace(place.id)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              Eliminar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== MODAL EDICIÓN DE LUGAR ===== -->
+<div *ngIf="editingPlace" class="modal-overlay" (click)="closeEditPlace()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+
+    <div class="modal-header">
+      <h2>Editar lugar</h2>
+      <button class="modal-close" (click)="closeEditPlace()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div *ngIf="placeError" class="alert alert-error">{{ placeError }}</div>
+    <div *ngIf="placeSuccess" class="alert alert-success">{{ placeSuccess }}</div>
+
+    <div class="form-group">
+      <label>Nombre del lugar *</label>
+      <input type="text" [(ngModel)]="editPlaceForm.name" [disabled]="savingPlace" class="form-input" placeholder="Nombre del lugar">
+    </div>
+
+    <div class="form-group">
+      <label>Descripción *</label>
+      <textarea [(ngModel)]="editPlaceForm.description" [disabled]="savingPlace" rows="4" class="form-textarea" placeholder="Descripción del lugar"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Calificación *</label>
+      <div class="stars-row">
+        <button
+          *ngFor="let star of [1,2,3,4,5]"
+          type="button"
+          (click)="setPlaceRating(star)"
+          [class.active]="star <= editPlaceForm.rating"
+          class="star-btn"
+        >★</button>
+        <span class="rating-label">{{ editPlaceForm.rating }}/5</span>
+      </div>
+    </div>
+
+    <!-- Foto capturada con cámara (solo lectura) -->
+    <div *ngIf="editingPlace?.photo_url && !editPlaceForm.imageUrl" class="form-group">
+      <label>Foto capturada</label>
+      <div class="image-preview">
+        <img [src]="editingPlace.photo_url" alt="Foto del lugar">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>URL de imagen externa</label>
+      <input type="url" [(ngModel)]="editPlaceForm.imageUrl" [disabled]="savingPlace" class="form-input" placeholder="https://...">
+      <div *ngIf="editPlaceForm.imageUrl" class="image-preview">
+        <img [src]="editPlaceForm.imageUrl" alt="Preview" (error)="editPlaceForm.imageUrl = ''">
+      </div>
+    </div>
+    <!-- Audio grabado (solo lectura) -->
+    <div *ngIf="editingPlace?.audio_url" class="form-group">
+      <label>Audio grabado</label>
+      <div class="modal-audio-preview">
+        <span class="modal-audio-icon">🎙</span>
+        <audio [src]="editingPlace.audio_url" controls class="modal-audio-player"></audio>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel-modal" (click)="closeEditPlace()" [disabled]="savingPlace">Cancelar</button>
+      <button class="btn-save-modal" (click)="saveEditPlace()" [disabled]="savingPlace">
+        {{ savingPlace ? 'Guardando...' : 'Guardar cambios' }}
+      </button>
+    </div>
+  </div>
+</div>
+

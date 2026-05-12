@@ -1,0 +1,221 @@
+<div class="form-page">
+  <!-- Navbar compartido -->
+  <app-navbar activePage="map"></app-navbar>
+
+  <!-- Formulario -->
+  <div class="form-wrapper">
+    <div class="form-card">
+      <div class="form-header">
+        <h2>Agregar nuevo lugar</h2>
+        <p class="subtitle">Comparte un lugar especial con la comunidad</p>
+      </div>
+
+      <div *ngIf="error" class="alert alert-error">{{ error }}</div>
+      <div *ngIf="success" class="alert alert-success">{{ success }}</div>
+
+      <!-- Nombre -->
+      <div class="form-group">
+        <label for="name">Nombre del lugar *</label>
+        <input
+          type="text"
+          id="name"
+          [(ngModel)]="form.name"
+          [disabled]="loading"
+          placeholder="Ej: Torre Eiffel, Playa Bonita..."
+          class="form-input"
+        >
+      </div>
+
+      <!-- Descripción -->
+      <div class="form-group">
+        <label for="description">Descripción *</label>
+        <textarea
+          id="description"
+          [(ngModel)]="form.description"
+          [disabled]="loading"
+          placeholder="Cuéntanos sobre este lugar..."
+          rows="4"
+          class="form-textarea"
+        ></textarea>
+      </div>
+
+      <!-- Coordenadas -->
+      <div class="form-group">
+        <label>Coordenadas *</label>
+        <div class="coords-row">
+          <div class="coord-field">
+            <input
+              type="number"
+              [(ngModel)]="form.latitude"
+              [disabled]="loading || locating"
+              placeholder="Latitud"
+              step="0.000001"
+              min="-90"
+              max="90"
+              class="form-input"
+            >
+          </div>
+          <div class="coord-field">
+            <input
+              type="number"
+              [(ngModel)]="form.longitude"
+              [disabled]="loading || locating"
+              placeholder="Longitud"
+              step="0.000001"
+              min="-180"
+              max="180"
+              class="form-input"
+            >
+          </div>
+          <button
+            type="button"
+            (click)="getCurrentLocation()"
+            [disabled]="loading || locating"
+            class="btn-location"
+            title="Usar mi ubicación actual"
+          >
+            {{ locating ? 'Obteniendo...' : 'Mi ubicación' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Rating -->
+      <div class="form-group">
+        <label>Calificación *</label>
+        <div class="stars-row">
+          <button
+            *ngFor="let star of [1,2,3,4,5]"
+            type="button"
+            (click)="setRating(star)"
+            [class.active]="star <= form.rating"
+            class="star-btn"
+          >★</button>
+          <span class="rating-label">{{ form.rating }}/5</span>
+        </div>
+      </div>
+
+      <!-- Fecha de visita -->
+      <div class="form-group">
+        <label for="visitDate">Fecha de visita</label>
+        <input
+          type="date"
+          id="visitDate"
+          [(ngModel)]="form.visitDate"
+          [disabled]="loading"
+          class="form-input"
+        >
+      </div>
+
+      <!-- URL Imagen -->
+      <div class="form-group">
+        <label for="imageUrl">URL de imagen (opcional)</label>
+        <input
+          type="url"
+          id="imageUrl"
+          [(ngModel)]="form.imageUrl"
+          [disabled]="loading"
+          placeholder="https://..."
+          class="form-input"
+        >
+        <div *ngIf="form.imageUrl" class="image-preview">
+          <img [src]="form.imageUrl" alt="Preview" (error)="form.imageUrl = ''">
+        </div>
+      </div>
+
+      <!-- Foto con cámara -->
+      <div class="form-group">
+        <label>Foto del lugar (opcional)</label>
+
+        <!-- Vista de cámara activa -->
+        <div *ngIf="cameraActive" class="camera-container">
+          <video #videoEl autoplay playsinline class="camera-video"></video>
+          <canvas #canvasEl class="camera-canvas"></canvas>
+          <div class="camera-controls">
+            <button type="button" (click)="capturePhoto()" class="btn-capture">
+              📸 Capturar
+            </button>
+            <button type="button" (click)="stopCamera()" class="btn-cancel-cam">
+              ✕ Cancelar
+            </button>
+          </div>
+        </div>
+
+        <!-- Foto capturada -->
+        <div *ngIf="capturedPhoto && !cameraActive" class="captured-photo">
+          <img [src]="capturedPhoto" alt="Foto capturada" class="photo-preview">
+          <div class="photo-actions">
+            <button type="button" (click)="retakePhoto()" class="btn-retake">
+              🔄 Retomar
+            </button>
+            <button type="button" (click)="removePhoto()" class="btn-remove-photo">
+              🗑 Eliminar
+            </button>
+          </div>
+        </div>
+
+        <!-- Botones cuando no hay cámara ni foto -->
+        <div *ngIf="!cameraActive && !capturedPhoto" class="media-buttons">
+          <button type="button" (click)="openCamera()" [disabled]="loading" class="btn-media">
+            📷 Abrir cámara
+          </button>
+          <label class="btn-media btn-file-label">
+            🖼 Elegir de galería
+            <input
+              type="file"
+              accept="image/*"
+              (change)="onPhotoFileSelected($event)"
+              class="file-input-hidden"
+            >
+          </label>
+        </div>
+      </div>
+
+      <!-- Grabación de audio -->
+      <div class="form-group">
+        <label>Audio del lugar (opcional)</label>
+
+        <!-- Grabando -->
+        <div *ngIf="audioRecording" class="audio-recording">
+          <div class="recording-indicator">
+            <span class="rec-dot"></span>
+            <span class="rec-label">Grabando... {{ formatTime(audioTimer) }}</span>
+          </div>
+          <button type="button" (click)="stopAudioRecording()" class="btn-stop-rec">
+            ⏹ Detener
+          </button>
+        </div>
+
+        <!-- Audio grabado -->
+        <div *ngIf="audioRecorded && !audioRecording" class="audio-preview">
+          <audio [src]="audioPlaybackUrl!" controls class="audio-player"></audio>
+          <button type="button" (click)="deleteAudio()" class="btn-delete-audio">
+            🗑 Eliminar audio
+          </button>
+        </div>
+
+        <!-- Procesando audio -->
+        <div *ngIf="audioProcessing && !audioRecorded" class="audio-processing">
+          <div class="processing-spinner"></div>
+          <span class="processing-label">Procesando audio...</span>
+        </div>
+
+        <!-- Botón para iniciar grabación -->
+        <div *ngIf="!audioRecording && !audioRecorded && !audioProcessing" class="media-buttons">
+          <button type="button" (click)="startAudioRecording()" [disabled]="loading" class="btn-media btn-mic">
+            🎙 Grabar audio
+          </button>
+        </div>
+      </div>
+
+      <!-- Botones -->
+      <div class="button-group">
+        <button type="button" (click)="cancel()" [disabled]="loading" class="btn-cancel">
+          Cancelar
+        </button>
+        <button type="button" (click)="onSubmit()" [disabled]="loading" class="btn-submit">
+          {{ loading ? '⏳ Guardando...' : '💾 Guardar Lugar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,140 @@
+<div class="login-page">
+  <!-- Left panel (decorative) -->
+  <div class="login-hero" aria-hidden="true">
+
+    <!-- Partículas: pins flotando desde abajo -->
+    <div class="hero-particles">
+      <div class="particle" *ngFor="let p of particles">
+        <svg [attr.width]="p.size" [attr.height]="p.size * 1.3" viewBox="0 0 24 31" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 0C7.167 0 3 4.167 3 9c0 7.667 9 21 9 21s9-13.333 9-21C21 4.167 16.833 0 12 0zm0 12.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z" fill="white" fill-opacity="0.9"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="hero-content">
+      <svg class="hero-logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M20 2C13.373 2 8 7.373 8 14c0 9.5 12 24 12 24s12-14.5 12-24c0-6.627-5.373-12-12-12zm0 16a4 4 0 110-8 4 4 0 010 8z" fill="white"/>
+      </svg>
+      <h1 class="hero-title">TravelPlace</h1>
+      <p class="hero-sub">Descubre y comparte los lugares que te cambian la vida.</p>
+      <div class="hero-pills">
+        <span class="pill">🗺 Explora</span>
+        <span class="pill">📍 Guarda</span>
+        <span class="pill">⭐ Recomienda</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right panel (form) -->
+  <div class="login-panel">
+    <div class="login-box">
+      <!-- Brand mini -->
+      <div class="brand-mini">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="28" height="28">
+          <path d="M12 2C8.134 2 5 5.134 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.866-3.134-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z" fill="#FF385C"/>
+        </svg>
+        <span>TravelPlace</span>
+      </div>
+
+      <!-- Login Form -->
+      <div *ngIf="isLogin" class="form-container">
+        <h2>Bienvenido de nuevo</h2>
+        <p class="form-desc">Accede a tu cuenta para continuar explorando.</p>
+
+        <div *ngIf="error" class="error-message">{{ error }}</div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            id="email"
+            [(ngModel)]="loginForm.email"
+            placeholder="tu@email.com"
+            [disabled]="loading"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="password">Contraseña</label>
+          <input
+            type="password"
+            id="password"
+            [(ngModel)]="loginForm.password"
+            placeholder="••••••••"
+            [disabled]="loading"
+          >
+        </div>
+
+        <button class="btn-primary" (click)="onLogin()" [disabled]="loading">
+          {{ loading ? 'Iniciando sesión...' : 'Iniciar sesión' }}
+        </button>
+
+        <p class="toggle-text">
+          ¿No tienes cuenta?
+          <a (click)="toggleMode()" class="toggle-link">Regístrate gratis</a>
+        </p>
+      </div>
+
+      <!-- Register Form -->
+      <div *ngIf="!isLogin" class="form-container">
+        <h2>Crea tu cuenta</h2>
+        <p class="form-desc">Únete y comienza a guardar tus lugares favoritos.</p>
+
+        <div *ngIf="error" class="error-message">{{ error }}</div>
+
+        <div class="form-group">
+          <label for="username">Nombre de usuario</label>
+          <input
+            type="text"
+            id="username"
+            [(ngModel)]="registerForm.username"
+            placeholder="mi_usuario"
+            [disabled]="loading"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">Email</label>
+          <input
+            type="email"
+            id="reg-email"
+            [(ngModel)]="registerForm.email"
+            placeholder="tu@email.com"
+            [disabled]="loading"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="reg-password">Contraseña</label>
+          <input
+            type="password"
+            id="reg-password"
+            [(ngModel)]="registerForm.password"
+            placeholder="••••••••"
+            [disabled]="loading"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="confirm-password">Confirmar contraseña</label>
+          <input
+            type="password"
+            id="confirm-password"
+            [(ngModel)]="registerForm.confirmPassword"
+            placeholder="••••••••"
+            [disabled]="loading"
+          >
+        </div>
+
+        <button class="btn-primary" (click)="onRegister()" [disabled]="loading">
+          {{ loading ? 'Creando cuenta...' : 'Crear cuenta' }}
+        </button>
+
+        <p class="toggle-text">
+          ¿Ya tienes cuenta?
+          <a (click)="toggleMode()" class="toggle-link">Inicia sesión</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

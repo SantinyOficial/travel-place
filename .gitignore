@@ -1,0 +1,76 @@
+# =============================================
+# TravelPlace - .gitignore
+# =============================================
+
+# ---- Dependencias ----
+node_modules/
+.pnp
+.pnp.js
+
+# ---- Variables de entorno (NUNCA subir valores reales) ----
+.env
+.env.local
+.env.production
+.env.staging
+backend/.env
+
+# ---- Entornos Angular (contienen tokens reales) ----
+frontend/src/environments/environment.ts
+frontend/src/environments/environment.prod.ts
+
+# ---- Build outputs ----
+dist/
+build/
+out/
+out-tsc/
+
+# ---- Angular cache ----
+.angular/
+.angular/cache/
+
+# ---- TypeScript compilado ----
+*.js.map
+*.d.ts.map
+
+# ---- Logs ----
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# ---- Cobertura de tests ----
+coverage/
+.nyc_output/
+
+# ---- Sistema operativo ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- IDEs ----
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/
+
+# ---- Archivos temporales ----
+tmp/
+temp/
+.cache/
+.sass-cache/
+/connect.lock
+/libpeerconnection.log
+testem.log
+/typings
+
+# ---- Uploads (archivos subidos por usuarios) ----
+backend/uploads/*
+!backend/uploads/.gitkeep

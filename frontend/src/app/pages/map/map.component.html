@@ -1,0 +1,278 @@
+<div class="map-page">
+
+  <!-- ===== NAVBAR COMPARTIDO ===== -->
+  <app-navbar activePage="map"></app-navbar>
+
+  <!-- ===== MAIN ===== -->
+  <div class="main-layout" [class.sidebar-open]="sidebarOpen">
+
+    <!-- Botón toggle FUERA del sidebar para que no se oculte -->
+    <button class="sidebar-toggle" (click)="toggleSidebar()" [title]="sidebarOpen ? 'Ocultar panel' : 'Mostrar panel'">
+      <svg class="toggle-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+
+    <!-- Sidebar con lista de lugares -->
+    <aside class="sidebar" [class.sidebar-collapsed]="!sidebarOpen">
+      <div class="sidebar-header">
+        <!-- Buscador de texto -->
+        <div class="search-bar" [class.has-value]="searchText.length > 0">
+          <span class="search-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          </span>
+          <input
+            type="text"
+            class="search-input"
+            [(ngModel)]="searchText"
+            (input)="applyFilters()"
+            placeholder="Buscar un lugar..."
+            autocomplete="off"
+          />
+          <button *ngIf="searchText.length > 0" class="search-clear" (click)="clearSearch()" title="Limpiar">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <p class="results-count" *ngIf="!loading">
+          <strong>{{ filteredPlaces.length }}</strong> lugar{{ filteredPlaces.length !== 1 ? 'es' : '' }}
+          <span *ngIf="searchText"> con "{{ searchText }}"</span>
+        </p>
+        <!-- Chips de filtro por calificación -->
+        <div class="rating-chips">
+          <button class="chip" [class.active]="searchRating === 0" (click)="searchRating = 0; applyFilters()">Todos</button>
+          <button class="chip" [class.active]="searchRating === 5" (click)="searchRating = 5; applyFilters()">★ 5</button>
+          <button class="chip" [class.active]="searchRating === 4" (click)="searchRating = 4; applyFilters()">★ 4+</button>
+          <button class="chip" [class.active]="searchRating === 3" (click)="searchRating = 3; applyFilters()">★ 3+</button>
+          <button class="chip" [class.active]="searchRating === 2" (click)="searchRating = 2; applyFilters()">★ 2+</button>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div *ngIf="loading" class="sidebar-loading">
+        <div class="skeleton-card" *ngFor="let i of [1,2,3,4]"></div>
+      </div>
+
+      <!-- Lista de lugares -->
+      <div class="places-list" *ngIf="!loading">
+
+        <!-- Empty state -->
+        <div *ngIf="filteredPlaces.length === 0" class="empty-state">
+          <div class="empty-icon">🗺️</div>
+          <h3>Sin lugares todavía</h3>
+          <p>Sé el primero en agregar un destino increíble</p>
+          <button (click)="goToAddPlace()" class="btn-empty-add">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Agregar lugar
+          </button>
+        </div>
+
+        <!-- Cards -->
+        <div
+          *ngFor="let place of filteredPlaces"
+          [id]="'place-card-' + place.id"
+          class="place-card"
+          [class.is-selected]="selectedPlace?.id === place.id"
+          (click)="selectPlace(place)"
+          (mouseenter)="highlightMarker(place)"
+          (mouseleave)="highlightMarker(null)"
+        >
+          <div class="card-media">
+            <img *ngIf="place.image_url || place.photo_url"
+                 [src]="place.image_url || place.photo_url"
+                 [alt]="place.name"
+                 class="card-img">
+            <div *ngIf="!place.image_url && !place.photo_url" class="card-img-placeholder">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M16 4C10.477 4 6 8.477 6 14c0 7.5 10 16 10 16s10-8.5 10-16c0-5.523-4.477-10-10-10zm0 7a3 3 0 110 6 3 3 0 010-6z" fill="#DDDDDD"/></svg>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-row-top">
+              <h3 class="card-title">{{ place.name }}</h3>
+              <div class="card-rating">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="#FF385C"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                <span>{{ place.rating }}</span>
+              </div>
+            </div>
+            <p class="card-desc">{{ place.description }}</p>
+            <div class="card-footer">
+              <span class="card-badge">{{ getRatingLabel(place.rating) }}</span>
+              <span class="card-coords">{{ place.latitude | number:'1.2-2' }}°, {{ place.longitude | number:'1.2-2' }}°</span>
+            </div>
+            <!-- Reproductor de audio si el lugar tiene grabación -->
+            <div *ngIf="place.audio_url" class="card-audio" (click)="$event.stopPropagation()">
+              <span class="audio-icon">🎙</span>
+              <audio [src]="place.audio_url" controls class="card-audio-player"></audio>
+            </div>
+          </div>
+          <!-- Botón editar: solo visible si el lugar es del usuario actual -->
+          <button
+            *ngIf="isOwner(place)"
+            class="card-edit-btn"
+            (click)="openEditPlace($event, place)"
+            title="Editar lugar"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- Mapa -->
+    <div class="map-section">
+      <div id="map" class="map"></div>
+
+      <!-- ===== CHAT ESTILO STREAM (Twitch/Kick) ===== -->
+      <div class="stream-chat" [class.stream-chat--hidden]="!chatOpen">
+
+        <!-- Mensajes flotando sobre el mapa -->
+        <div class="stream-chat-messages">
+          <div
+            *ngFor="let msg of chatMessages"
+            class="stream-msg"
+            [class.stream-msg--ai]="msg.role === 'ai'"
+            [class.stream-msg--user]="msg.role === 'user'"
+          >
+            <span class="stream-msg-name">{{ msg.role === 'ai' ? 'TravelIA' : 'Tú' }}</span>
+            <span class="stream-msg-text">{{ msg.text }}</span>
+            <span class="stream-msg-places" *ngIf="msg.ids && msg.ids.length > 0">
+              · {{ msg.ids.length }} lugar{{ msg.ids.length !== 1 ? 'es' : '' }}
+            </span>
+          </div>
+          <!-- Typing indicator -->
+          <div class="stream-msg stream-msg--ai" *ngIf="chatLoading">
+            <span class="stream-msg-name">TravelIA</span>
+            <span class="stream-msg-text stream-typing">
+              <span></span><span></span><span></span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Input bar -->
+        <div class="stream-chat-bar">
+          <!-- Botón de voz -->
+          <button
+            class="stream-voice-btn"
+            [class.stream-voice-btn--listening]="voiceListening"
+            (click)="startVoiceInput()"
+            [disabled]="chatLoading"
+            title="{{ voiceListening ? 'Escuchando...' : 'Hablar con TravelIA' }}"
+          >
+            <svg *ngIf="!voiceListening" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+            <svg *ngIf="voiceListening" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="12" r="8"/>
+            </svg>
+          </button>
+          <input
+            type="text"
+            class="stream-input"
+            [(ngModel)]="chatInput"
+            (keydown)="onChatKeydown($event)"
+            [disabled]="chatLoading || voiceListening"
+            [placeholder]="voiceListening ? 'Escuchando...' : 'Ej: restaurantes cerca de mi destino...'"
+            autocomplete="off"
+          />
+          <button
+            class="stream-send"
+            (click)="sendChatMessage()"
+            [disabled]="!chatInput.trim() || chatLoading"
+            title="Enviar"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+        <!-- Hint de vocabulario -->
+        <div class="stream-chat-hint" *ngIf="chatMessages.length <= 1 && !chatLoading">
+          <span>💡 Di <b>"mis destinos"</b> para tus sitios guardados · <b>"cerca de mi"</b> para el mapa</span>
+        </div>
+        <!-- Chips de sugerencias rápidas -->
+        <div class="stream-chips" *ngIf="!chatLoading">
+          <button
+            *ngFor="let s of quickSuggestions"
+            class="stream-chip"
+            (click)="sendQuickPrompt(s.prompt)"
+          >{{ s.label }}</button>
+        </div>
+
+      </div>
+
+      <!-- Botón para mostrar/ocultar chat -->
+      <button class="stream-toggle" (click)="toggleChat()" [title]="chatOpen ? 'Ocultar chat' : 'Abrir chat IA'">
+        <svg *ngIf="!chatOpen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <svg *ngIf="chatOpen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+        <span>{{ chatOpen ? '' : 'Chat IA' }}</span>
+      </button>
+
+    </div><!-- /map-section -->
+
+  </div>
+</div>
+
+<!-- ===== MODAL EDICIÓN DE LUGAR ===== -->
+<div *ngIf="editingPlace" class="modal-overlay" (click)="closeEditPlace()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Editar lugar</h2>
+      <button class="modal-close" (click)="closeEditPlace()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div *ngIf="placeError" class="alert alert-error">{{ placeError }}</div>
+    <div *ngIf="placeSuccess" class="alert alert-success">{{ placeSuccess }}</div>
+
+    <div class="form-group">
+      <label>Nombre del lugar *</label>
+      <input type="text" [(ngModel)]="editPlaceForm.name" [disabled]="savingPlace" class="form-input" placeholder="Nombre del lugar">
+    </div>
+    <div class="form-group">
+      <label>Descripción *</label>
+      <textarea [(ngModel)]="editPlaceForm.description" [disabled]="savingPlace" rows="3" class="form-textarea" placeholder="Descripción del lugar"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Calificación *</label>
+      <div class="stars-row">
+        <button *ngFor="let star of [1,2,3,4,5]" type="button" (click)="setPlaceRating(star)" [class.active]="star <= editPlaceForm.rating" class="star-btn">★</button>
+        <span class="rating-label">{{ editPlaceForm.rating }}/5</span>
+      </div>
+    </div>
+    <!-- Foto capturada con cámara (solo lectura) -->
+    <div *ngIf="editingPlace?.photo_url && !editPlaceForm.imageUrl" class="form-group">
+      <label>Foto capturada</label>
+      <div class="image-preview">
+        <img [src]="editingPlace.photo_url" alt="Foto del lugar">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>URL de imagen externa</label>
+      <input type="url" [(ngModel)]="editPlaceForm.imageUrl" [disabled]="savingPlace" class="form-input" placeholder="https://...">
+      <div *ngIf="editPlaceForm.imageUrl" class="image-preview">
+        <img [src]="editPlaceForm.imageUrl" alt="Preview" (error)="editPlaceForm.imageUrl = ''">
+      </div>
+    </div>
+    <!-- Audio grabado (solo lectura) -->
+    <div *ngIf="editingPlace?.audio_url" class="form-group">
+      <label>Audio grabado</label>
+      <div class="modal-audio-preview">
+        <span class="modal-audio-icon">🎙</span>
+        <audio [src]="editingPlace.audio_url" controls class="modal-audio-player"></audio>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel-modal" (click)="closeEditPlace()" [disabled]="savingPlace">Cancelar</button>
+      <button class="btn-save-modal" (click)="saveEditPlace()" [disabled]="savingPlace">
+        {{ savingPlace ? 'Guardando...' : 'Guardar cambios' }}
+      </button>
+    </div>
+  </div>
+</div>

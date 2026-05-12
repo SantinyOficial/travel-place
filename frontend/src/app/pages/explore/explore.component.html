@@ -1,0 +1,279 @@
+<div class="explore-page">
+
+  <!-- ===== NAVBAR COMPARTIDO ===== -->
+  <app-navbar activePage="explore"></app-navbar>
+
+  <!-- ===== CONTENIDO ===== -->
+  <div class="explore-body">
+
+    <!-- Feed principal -->
+    <div class="feed-column">
+
+      <!-- Stories row -->
+      <div class="stories-row">
+        <div class="stories-scroll">
+          <div class="story-bubble" *ngFor="let s of stories">
+            <div class="story-ring">
+              <div class="story-avatar" [style.background]="s.color">{{ s.initial }}</div>
+            </div>
+            <span class="story-name">{{ s.name }}</span>
+          </div>
+          <!-- Placeholder si no hay stories aún -->
+          <div class="story-bubble" *ngIf="stories.length === 0" style="opacity:0.4">
+            <div class="story-ring"><div class="story-avatar" style="background:#ccc">?</div></div>
+            <span class="story-name">Cargando</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== ESTADO DE CARGA ===== -->
+      <ng-container *ngIf="loading">
+        <div class="post-skeleton" *ngFor="let i of skeletons">
+          <div class="skel-header">
+            <div class="skel-avatar"></div>
+            <div class="skel-lines">
+              <div class="skel-line skel-line--wide"></div>
+              <div class="skel-line skel-line--narrow"></div>
+            </div>
+          </div>
+          <div class="skel-image"></div>
+          <div class="skel-footer">
+            <div class="skel-line skel-line--mid"></div>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ===== ESTADO DE ERROR ===== -->
+      <div class="error-state" *ngIf="!loading && error">
+        <div class="error-icon">⚠️</div>
+        <p class="error-msg">{{ error }}</p>
+        <button class="btn-retry" (click)="retry()">Reintentar</button>
+      </div>
+
+      <!-- ===== ESTADO VACÍO ===== -->
+      <div class="empty-feed" *ngIf="!loading && !error && posts.length === 0">
+        <div class="empty-icon">🗺️</div>
+        <h3>Sin publicaciones todavía</h3>
+        <p>Sé el primero en agregar un destino increíble</p>
+        <button class="btn-go-map" (click)="goToMap()">Ir al mapa</button>
+      </div>
+
+      <!-- ===== POSTS REALES ===== -->
+      <article class="post-card" *ngFor="let post of posts">
+
+        <!-- Cabecera del post -->
+        <div class="post-header">
+          <div class="post-avatar" [style.background]="post.user.avatarColor">
+            {{ post.user.initial }}
+          </div>
+          <div class="post-user-info">
+            <span class="post-username">{{ post.user.name }}</span>
+            <span class="post-meta">&#64;{{ post.user.username }} · {{ post.timeAgo }}</span>
+          </div>
+          <div class="post-location-pill">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="#FF385C"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+            {{ post.place.location }}
+          </div>
+        </div>
+
+        <!-- Imagen del lugar -->
+        <div class="post-image-wrapper">
+          <img
+            [src]="post.place.imageUrl"
+            [alt]="post.place.name"
+            class="post-image"
+            loading="lazy"
+            (error)="onImageError($event)"
+          />
+          <div class="post-rating-badge">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="#FF385C"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            {{ post.place.rating }}
+          </div>
+        </div>
+
+        <!-- Barra de acciones -->
+        <div class="post-actions">
+          <button
+            class="action-btn like-btn"
+            [class.liked]="post.liked"
+            (click)="toggleLike(post)"
+            [title]="post.liked ? 'Quitar me gusta' : 'Me gusta'"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24"
+              [attr.fill]="post.liked ? '#FF385C' : 'none'"
+              [attr.stroke]="post.liked ? '#FF385C' : 'currentColor'"
+              stroke-width="2">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+            <span>{{ formatLikes(post.likes) }}</span>
+          </button>
+
+          <button
+            class="action-btn comment-btn"
+            [class.active]="post.showComments"
+            (click)="toggleComments(post)"
+            title="Comentarios"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>{{ post.comments }}</span>
+          </button>
+
+          <button
+            class="action-btn share-btn"
+            [class.copied]="copiedPostId === post.id"
+            (click)="sharePlace(post)"
+            [title]="copiedPostId === post.id ? '¡Copiado!' : 'Compartir'"
+          >
+            <svg *ngIf="copiedPostId !== post.id" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+            </svg>
+            <svg *ngIf="copiedPostId === post.id" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <span>{{ copiedPostId === post.id ? '¡Copiado!' : '' }}</span>
+          </button>
+        </div>
+
+        <!-- Info del lugar -->
+        <div class="post-info">
+          <div class="post-place-name">{{ post.place.name }}</div>
+
+          <div class="post-stars">
+            <svg *ngFor="let s of getStars(post.place.rating)" width="13" height="13" viewBox="0 0 24 24"
+              [attr.fill]="s === 'full' ? '#FF385C' : '#DDD'"
+              [attr.stroke]="s === 'full' ? '#FF385C' : '#CCC'"
+              stroke-width="1">
+              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+            </svg>
+          </div>
+
+          <p class="post-description">{{ post.place.description }}</p>
+        </div>
+
+        <!-- ===== PANEL DE COMENTARIOS ===== -->
+        <div class="comments-panel" *ngIf="post.showComments">
+
+          <!-- Cargando comentarios -->
+          <div *ngIf="post.commentsLoading" class="comments-loading">
+            <div class="comment-skeleton" *ngFor="let i of [1,2]"></div>
+          </div>
+
+          <ng-container *ngIf="!post.commentsLoading">
+            <!-- Lista de comentarios -->
+            <div class="comments-list">
+              <div class="no-comments" *ngIf="post.commentsData.length === 0">
+                Sin comentarios aún. ¡Sé el primero!
+              </div>
+              <div class="comment-item" *ngFor="let c of post.commentsData">
+                <div class="comment-avatar-sm"
+                  [style.background]="avatarColors[c.user_id % avatarColors.length]">
+                  {{ c.username.charAt(0).toUpperCase() }}
+                </div>
+                <div class="comment-body">
+                  <div class="comment-meta">
+                    <span class="comment-username">{{ c.username }}</span>
+                    <span class="comment-time">{{ commentTimeAgo(c.created_at) }}</span>
+                  </div>
+                  <p class="comment-text">{{ c.content }}</p>
+                </div>
+                <button
+                  *ngIf="isMyComment(c)"
+                  class="comment-delete-btn"
+                  (click)="deleteComment(post, c.id)"
+                  title="Eliminar comentario"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Input nuevo comentario (usuario logueado) -->
+            <div class="comment-input-row" *ngIf="currentUser">
+              <div class="comment-me-avatar"
+                [style.background]="avatarColors[currentUser.id % avatarColors.length]">
+                {{ currentUser.username.charAt(0).toUpperCase() }}
+              </div>
+              <div class="comment-input-wrap">
+                <textarea
+                  class="comment-textarea"
+                  [(ngModel)]="post.newComment"
+                  placeholder="Escribe un comentario..."
+                  rows="2"
+                  (keydown.enter)="$event.preventDefault(); submitComment(post)"
+                ></textarea>
+                <button
+                  class="comment-send-btn"
+                  (click)="submitComment(post)"
+                  [disabled]="!post.newComment.trim() || post.postingComment"
+                >{{ post.postingComment ? '...' : 'Enviar' }}</button>
+              </div>
+            </div>
+
+            <!-- Prompt de login -->
+            <div class="comment-login-hint" *ngIf="!currentUser">
+              <span (click)="goToLogin()">Inicia sesión para comentar</span>
+            </div>
+          </ng-container>
+
+        </div><!-- /comments-panel -->
+
+      </article><!-- /post-card -->
+
+    </div><!-- /feed-column -->
+
+    <!-- Panel lateral -->
+    <aside class="sidebar-panel">
+
+      <!-- Lugares populares (top 5 por rating de los posts reales) -->
+      <div class="sidebar-section" *ngIf="!loading && posts.length > 0">
+        <h3 class="sidebar-title">Lugares populares</h3>
+        <div class="trending-list">
+          <div class="trending-item"
+            *ngFor="let post of posts.slice().sort(sortByRating).slice(0, 5)"
+            (click)="goToMap()"
+          >
+            <div class="trending-thumb">
+              <img [src]="post.place.imageUrl" [alt]="post.place.name" loading="lazy" (error)="onImageError($event)"/>
+            </div>
+            <div class="trending-info">
+              <div class="trending-name">{{ post.place.name }}</div>
+              <div class="trending-loc">{{ post.place.location }}</div>
+              <div class="trending-rating">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="#FF385C"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                {{ post.place.rating }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Skeleton sidebar mientras carga -->
+      <div class="sidebar-section" *ngIf="loading">
+        <h3 class="sidebar-title">Lugares populares</h3>
+        <div class="trending-list">
+          <div class="trending-item-skeleton" *ngFor="let i of [1,2,3]"></div>
+        </div>
+      </div>
+
+      <!-- Viajeros activos -->
+      <div class="sidebar-section" *ngIf="stories.length > 0">
+        <h3 class="sidebar-title">Viajeros activos</h3>
+        <div class="user-list">
+          <div class="user-item" *ngFor="let s of stories.slice(0, 6)">
+            <div class="user-avatar-sm" [style.background]="s.color">{{ s.initial }}</div>
+            <div class="user-name-sm">{{ s.name }}</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+  </div><!-- /explore-body -->
+
+</div>

@@ -1,0 +1,156 @@
+====================================================================
+  MIGRACIÓN DE API DE MAPAS: LEAFLET → MAPBOX GL JS
+  Proyecto: TravelPlace
+  Fecha: 28 de abril de 2026
+====================================================================
+
+RESUMEN
+-------
+Se migró la librería de mapas del frontend de Leaflet 1.9.4 a
+Mapbox GL JS 3.22.0. Todos los archivos relacionados con Leaflet
+fueron eliminados o actualizados.
+
+====================================================================
+ARCHIVOS MODIFICADOS
+====================================================================
+
+1. frontend/package.json
+   - ELIMINADO:  "leaflet": "^1.9.4"
+   - ELIMINADO:  "@types/leaflet": "^1.9.21"  (devDependencies)
+   - AGREGADO:   "mapbox-gl": "^3.22.0"
+   Nota: mapbox-gl incluye sus propias declaraciones TypeScript,
+   no requiere paquete @types separado.
+
+--------------------------------------------------------------------
+
+2. frontend/angular.json  (sección styles)
+   - ELIMINADO:  "node_modules/leaflet/dist/leaflet.css"
+   - AGREGADO:   "node_modules/mapbox-gl/dist/mapbox-gl.css"
+   El CSS de Mapbox GL es necesario para que el mapa y los popups
+   se rendericen correctamente.
+
+--------------------------------------------------------------------
+
+3. frontend/src/app/pages/map/map.component.ts
+   (ARCHIVO PRINCIPAL — todos los cambios de lógica)
+
+   a) Import cambiado:
+      ANTES: import * as L from 'leaflet';
+      AHORA: import mapboxgl from 'mapbox-gl';
+
+   b) Constante de token agregada (ACCIÓN REQUERIDA — ver abajo):
+      const MAPBOX_TOKEN = 'TU_TOKEN_DE_MAPBOX_AQUI';
+
+   c) Tipos de propiedades actualizados:
+      ANTES: map!: L.Map;
+             markerMap: Map<number, L.CircleMarker>
+      AHORA: map!: mapboxgl.Map;  (private)
+             markerMap: Map<number, mapboxgl.Marker>  (private)
+
+   d) Método initMap() reescrito:
+      ANTES: L.map() + L.tileLayer() con tiles de CartoDB/OpenStreetMap
+             (sin API key, tiles gratuitos de terceros)
+      AHORA: new mapboxgl.Map() con estilo oficial 'streets-v12'
+             NavigationControl en esquina inferior derecha
+
+   e) Método loadPlaces() mejorado:
+      ANTES: llamaba addMarkersToMap() directamente al recibir datos
+             (podía fallar si el estilo del mapa aún no había cargado)
+      AHORA: verifica map.isStyleLoaded(); si el estilo no está listo,
+             espera el evento 'load' con map.once() antes de agregar
+             marcadores — elimina la condición de carrera anterior.
+
+   f) Método addMarkersToMap() reescrito:
+      ANTES: L.circleMarker() con fillColor, color, weight (SVG canvas)
+             marker.bindPopup() con HTML inline
+             marker.on('click', ...) para selección en sidebar
+      AHORA: Elemento <div class="mapbox-marker"> creado en DOM
+             new mapboxgl.Popup() con setHTML() equivalente
+             popup.on('open', ...) para selección en sidebar
+             new mapboxgl.Marker(el).setLngLat().setPopup().addTo()
+
+   g) Método selectPlace() actualizado:
+      ANTES: this.map.setView([lat, lng], 10, { animate: true })
+             marker.openPopup()
+      AHORA: this.map.flyTo({ center: [lng, lat], zoom: 10, essential: true })
+             marker.togglePopup() (solo si el popup no está ya abierto)
+      NOTA IMPORTANTE: Mapbox usa orden [longitud, latitud] en lugar de
+      [latitud, longitud] de Leaflet.
+
+   h) Método highlightMarker() actualizado:
+      ANTES: marker.setStyle({ fillColor, radius, weight })
+             (mutación de propiedades SVG de Leaflet)
+      AHORA: m.getElement().classList.add/remove('mapbox-marker--highlighted')
+             (manipulación de clase CSS en el elemento DOM del marcador)
+
+--------------------------------------------------------------------
+
+4. frontend/src/app/pages/map/map.component.css
+
+   ELIMINADAS las 3 reglas de popup de Leaflet:
+     - :host ::ng-deep .tp-popup .leaflet-popup-content-wrapper
+     - :host ::ng-deep .tp-popup .leaflet-popup-content
+     - :host ::ng-deep .tp-popup .leaflet-popup-tip-container
+
+   AGREGADAS las reglas equivalentes de Mapbox GL y los estilos
+   de marcadores personalizados:
+     - :host ::ng-deep .mapbox-marker
+         Círculo rojo de 18×18px con borde blanco y sombra
+     - :host ::ng-deep .mapbox-marker--highlighted
+         Versión agrandada (26×26px) en color rojo intenso al hover
+     - :host ::ng-deep .tp-popup .mapboxgl-popup-content
+         Bordes redondeados y sombra equivalentes al diseño anterior
+     - :host ::ng-deep .tp-popup .mapboxgl-popup-tip
+     - :host ::ng-deep .tp-popup .mapboxgl-popup-close-button
+
+====================================================================
+ARCHIVOS NO MODIFICADOS
+====================================================================
+
+- map.component.html:  Sin cambios. El contenedor <div id="map">
+  funciona igual con Mapbox GL JS.
+- Todos los demás componentes del frontend: sin cambios.
+- Backend: sin cambios.
+
+====================================================================
+⚠  ACCIÓN REQUERIDA — TOKEN DE MAPBOX
+====================================================================
+
+Mapbox GL JS requiere un token de acceso público para funcionar.
+El mapa NO se cargará hasta completar este paso.
+
+PASOS:
+  1. Crear cuenta gratuita en: https://account.mapbox.com
+  2. En el Dashboard ir a "Access tokens" → copiar el
+     "Default public token" (empieza con "pk.")
+  3. Abrir el archivo:
+       frontend/src/app/pages/map/map.component.ts
+  4. En la línea 12, reemplazar el placeholder:
+       const MAPBOX_TOKEN = 'TU_TOKEN_DE_MAPBOX_AQUI';
+     Por tu token real — ✅ YA CONFIGURADO (usuario: santiny)
+  5. Guardar y reiniciar el servidor de desarrollo Angular.
+
+PLAN GRATUITO DE MAPBOX:
+  - 50,000 cargas de mapa por mes gratis
+  - No requiere tarjeta de crédito para el plan gratuito
+  - Suficiente para desarrollo y proyectos académicos
+
+====================================================================
+DIFERENCIAS TÉCNICAS CLAVE: LEAFLET vs MAPBOX GL JS
+====================================================================
+
+| Aspecto              | Leaflet (anterior)          | Mapbox GL JS (actual)       |
+|----------------------|-----------------------------|-----------------------------|
+| Renderizado          | SVG + Canvas (2D raster)    | WebGL (3D vectorial)        |
+| Tiles                | Raster PNG de terceros      | Vectoriales propios         |
+| API Key              | No requerida                | Token obligatorio           |
+| Marcadores           | L.circleMarker() SVG        | <div> HTML personalizable   |
+| Orden coordenadas    | [latitud, longitud]         | [longitud, latitud]         |
+| Animaciones          | setView() básico            | flyTo() suave y fluido      |
+| Popups               | bindPopup() en marker       | setPopup(new Popup()) +     |
+|                      |                             | evento 'open' en popup      |
+| Zoom control         | L.control.zoom()            | new NavigationControl()     |
+
+====================================================================
+FIN DEL DOCUMENTO
+====================================================================

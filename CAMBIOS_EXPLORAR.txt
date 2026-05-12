@@ -1,0 +1,286 @@
+====================================================================
+  MEJORAS SECCIÓN EXPLORAR — DE ESTÁTICO A INTERACTIVO REAL
+  Proyecto: TravelPlace
+  Fecha: 28 de abril de 2026
+====================================================================
+
+RESUMEN
+-------
+La sección Explorar pasó de mostrar 7 posts completamente
+hardcodeados (sin ninguna conexión al backend) a consumir
+datos reales de la base de datos MySQL y permitir interacciones
+persistentes: likes y comentarios guardados en la BD.
+
+====================================================================
+ARCHIVOS MODIFICADOS
+====================================================================
+
+1. frontend/src/app/pages/explore/explore.component.ts
+   (REESCRITO COMPLETO)
+
+   ANTES:
+   - Datos hardcodeados: arreglo de 7 posts estáticos
+   - 7 stories estáticas con nombres ficticios
+   - toggleLike() solo modificaba variable local (se perdía al recargar)
+   - Botón de comentarios sin ninguna función real
+   - Sin llamadas a la API
+   - Sin ciclo de vida OnInit
+   - No importaba ApiService
+   - No importaba FormsModule
+
+   AHORA:
+   a) Imports actualizados:
+      + import { OnInit } from '@angular/core'
+      + import { FormsModule } from '@angular/forms'
+      + import { ApiService } from '../../services/api.service'
+
+   b) Interfaces nuevas:
+      - CommentItem: { id, content, username, avatar_url, created_at, user_id }
+      - ExplorePost extendido con: user.id, badgeId, showComments,
+        commentsData, commentsLoading, newComment, postingComment
+
+   c) Propiedades nuevas en el componente:
+      - loading: boolean → estado de carga inicial
+      - error: string → mensaje de error si falla la API
+      - copiedPostId: number | null → feedback del botón compartir
+      - skeletons: [1,2,3] → para el *ngFor de skeletons
+      - avatarColors: string[] → paleta de 10 colores para avatares
+        (público readonly para usarse en el template)
+      - sortByRating: función comparadora para el sidebar
+
+   d) ngOnInit():
+      Llama a loadExplore() al inicializar el componente.
+
+   e) loadExplore():
+      - Llama en paralelo con Promise.all():
+          · ApiService.getAllPlaces() → todos los lugares de la BD
+          · ApiService.getUserBadges(userId) → badges del usuario actual
+            (para saber qué lugares ya tenían like del usuario)
+      - Construye un Map<placeId, badgeId> de likes del usuario
+      - Mapea cada Place de la API al formato ExplorePost con mapPlaceToPost()
+      - Construye las stories dinámicas con buildStories()
+
+   f) mapPlaceToPost():
+      Convierte un objeto Place de la API en ExplorePost:
+      - imageUrl: image_url || photo_url || picsum fallback basado en id
+      - user.initial: primera letra del nombre del lugar
+      - user.avatarColor: color determinista basado en user_id % 10
+      - liked: true si el usuario ya tiene un badge 'like' en ese lugar
+      - badgeId: id del badge de like para poder eliminarlo después
+      - timeAgo: calculado desde place.created_at con función timeAgo()
+      - location: coordenadas formateadas (lat/lng con 2 decimales)
+
+   g) buildStories():
+      Genera la fila de stories desde los usuarios que aparecen en los
+      lugares cargados. El usuario actual aparece primero. Cada usuario
+      aparece solo una vez (Set para deduplicar).
+
+   h) timeAgo(dateStr):
+      Función utilitaria que convierte una fecha a texto relativo:
+      "ahora mismo", "hace X min", "hace X h", "hace X días",
+      "hace X semanas", "hace X meses". Ya no hay textos hardcodeados.
+
+   i) toggleLike() — AHORA PERSISTENTE:
+      - Optimistic update: cambia estado visual inmediatamente
+      - Si no le había dado like: llama ApiService.createBadge(placeId,'like')
+        y guarda el badgeId devuelto por la API
+      - Si ya tenía like: llama ApiService.deleteBadge(badgeId)
+      - En caso de error de red: hace rollback del estado visual
+      - Redirige a /login si el usuario no está autenticado
+
+   j) toggleComments():
+      Abre/cierra el panel de comentarios de cada post.
+      Si se abre por primera vez, carga los comentarios reales
+      con loadComments().
+
+   k) loadComments(post):
+      Llama ApiService.getPlaceComments(placeId) y pobla
+      post.commentsData con los comentarios reales de la BD.
+      Actualiza post.comments con el conteo real.
+
+   l) submitComment(post):
+      Llama ApiService.createComment(placeId, content) y agrega
+      el nuevo comentario al inicio de la lista (sin recargar).
+      Limpia el textarea tras el envío. Protegido contra doble envío.
+
+   m) deleteComment(post, commentId):
+      Llama ApiService.deleteComment(commentId) y elimina el
+      comentario de la lista local.
+
+   n) isMyComment(comment):
+      Retorna true si el comentario fue escrito por el usuario actual
+      (para mostrar el botón de eliminar).
+
+   o) sharePlace(post):
+      Copia al portapapeles el nombre + descripción del lugar.
+      Activa un estado visual "¡Copiado!" durante 2 segundos
+      usando copiedPostId.
+
+   p) onImageError(event):
+      Manejo de imagen rota: reemplaza src con imagen fallback de picsum.
+
+   q) retry():
+      Permite al usuario reintentar la carga si falló la petición.
+
+   r) sortByRating:
+      Comparador arrow function para ordenar posts por rating
+      descendente en el sidebar "Lugares populares".
+
+--------------------------------------------------------------------
+
+2. frontend/src/app/pages/explore/explore.component.html
+   (REESCRITO COMPLETO)
+
+   CAMBIOS ESTRUCTURALES:
+
+   a) Stories dinámicas:
+      ANTES: *ngFor sobre array stories[] hardcodeado
+      AHORA: *ngFor sobre stories[] generado desde usuarios reales.
+             Muestra placeholder si aún no hay stories (cargando).
+
+   b) Estado de carga (NUEVO):
+      3 post-skeleton animados mientras loading === true.
+      Cada skeleton incluye: avatar, líneas de texto, imagen y footer.
+
+   c) Estado de error (NUEVO):
+      Bloque con emoji ⚠️, mensaje del error y botón "Reintentar"
+      que llama a retry().
+
+   d) Estado vacío (NUEVO):
+      Bloque cuando no hay lugares en la BD aún.
+      Incluye botón "Ir al mapa" para agregar el primero.
+
+   e) Posts: imagen con fallback:
+      (error)="onImageError($event)" en cada <img> del post.
+
+   f) Botón de comentarios (AHORA FUNCIONAL):
+      ANTES: <button> sin evento, contador estático
+      AHORA: (click)="toggleComments(post)", clase CSS .active
+             cuando el panel está abierto.
+
+   g) Botón compartir (AHORA FUNCIONAL):
+      ANTES: <button> sin evento
+      AHORA: (click)="sharePlace(post)", clase CSS .copied cuando
+             se acaba de copiar. Cambia el ícono a un check y muestra
+             texto "¡Copiado!" durante 2 segundos.
+
+   h) Panel de comentarios (COMPLETAMENTE NUEVO):
+      Aparece debajo de la barra de acciones cuando showComments===true.
+      Animado con slideDown. Contiene:
+      - Skeletons mientras commentsLoading === true
+      - Lista de CommentItem con avatar, username, timeAgo, texto
+      - Botón eliminar (visible solo en comentarios propios)
+      - Textarea + botón "Enviar" (solo si usuario está logueado)
+        · Enter key también envía el comentario
+        · Botón deshabilitado si textarea vacío o enviando
+      - Aviso "Inicia sesión para comentar" si no hay sesión
+
+   i) Sidebar — Lugares populares (AHORA CON DATOS REALES):
+      ANTES: posts.slice(0, 5) (primeros 5 hardcodeados)
+      AHORA: posts.slice().sort(sortByRating).slice(0, 5) — top 5
+             por rating, desde los datos reales de la API.
+             Muestra skeleton mientras carga.
+             Rating badge en lugar de contador de likes.
+             Click navega al mapa.
+
+   j) Sidebar — Viajeros activos:
+      ANTES: stories[] estáticas con botón "Seguir" decorativo
+      AHORA: stories[] reales (usuarios que publicaron lugares).
+             Se eliminó el botón "Seguir" (funcionalidad futura).
+
+--------------------------------------------------------------------
+
+3. frontend/src/app/pages/explore/explore.component.css
+   (ESTILOS AÑADIDOS AL FINAL — sin modificar los existentes)
+
+   Nuevas reglas añadidas:
+
+   a) Skeleton de posts:
+      .post-skeleton, .skel-header, .skel-avatar, .skel-lines,
+      .skel-line (--wide, --narrow, --mid), .skel-image, .skel-footer
+      Con animación shimmer de izquierda a derecha.
+
+   b) Skeleton de sidebar:
+      .trending-item-skeleton — tarjeta gris animada.
+
+   c) Estado de error:
+      .error-state, .error-icon, .error-msg, .btn-retry
+
+   d) Estado vacío del feed:
+      .empty-feed, .btn-go-map
+
+   e) Botón comentarios activo:
+      .comment-btn.active { color: #1565C0 }
+
+   f) Botón compartir copiado:
+      .share-btn.copied { color: #2E7D32 }
+
+   g) Rating en sidebar:
+      .trending-rating (reemplaza .trending-likes del diseño anterior)
+
+   h) Panel de comentarios completo:
+      .comments-panel (con animación slideDown)
+      .comments-loading, .comment-skeleton
+      .comments-list, .no-comments
+      .comment-item, .comment-avatar-sm, .comment-body
+      .comment-meta, .comment-username, .comment-time, .comment-text
+      .comment-delete-btn
+      .comment-input-row, .comment-me-avatar
+      .comment-input-wrap, .comment-textarea
+      .comment-send-btn (con estado :disabled)
+      .comment-login-hint
+
+====================================================================
+COMPORTAMIENTO DE LOS LIKES
+====================================================================
+
+Los likes son persistentes gracias a la tabla `badges` de la BD:
+
+  Dar like:
+    → POST /api/badges { placeId, badgeType: 'like' }
+    → Se guarda el badgeId devuelto para poder eliminar después
+
+  Quitar like:
+    → DELETE /api/badges/:badgeId
+
+  Al cargar la sección:
+    → GET /api/badges/user/:userId para saber cuáles ya tienen like
+    → Se marca liked=true y se guarda badgeId en cada post afectado
+
+====================================================================
+COMPORTAMIENTO DE LOS COMENTARIOS
+====================================================================
+
+  Abrir panel (primera vez):
+    → GET /api/comments/:placeId
+    → Devuelve comentarios con JOIN a users (username, avatar_url)
+
+  Publicar comentario:
+    → POST /api/comments { placeId, content }
+    → El nuevo comentario aparece al tope de la lista
+
+  Eliminar comentario (solo el propio):
+    → DELETE /api/comments/:commentId
+    → Solo visible en comentarios con user_id === currentUser.id
+
+====================================================================
+LIMITACIONES CONOCIDAS
+====================================================================
+
+  1. Conteo de likes: El backend no tiene un endpoint que devuelva
+     el conteo total de likes por lugar en el listado general.
+     Por eso los likes comienzan en 0 (o 1 si el usuario ya lo likeo)
+     y se incrementan/decrementan con la interacción del usuario actual.
+     Para ver el conteo real de todos los usuarios se requeriría un
+     cambio en el backend (JOIN o COUNT en la query de getAllPlaces).
+
+  2. Username del autor: La tabla `places` no hace JOIN con `users`
+     en el endpoint getAllPlaces. Por eso el nombre del autor se muestra
+     como "Viajero N" (basado en user_id). Puede mejorarse en el backend.
+
+  3. Tags: El modelo de lugares no tiene campo de etiquetas en la BD.
+     La sección de tags fue removida del HTML por esta razón.
+
+====================================================================
+FIN DEL DOCUMENTO
+====================================================================
